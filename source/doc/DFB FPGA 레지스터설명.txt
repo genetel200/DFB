@@ -1,0 +1,265 @@
+-------------------------------------------------------------------------------
+-- PFGA 메모리 맵
+-- BAR 0 : PCIe Config(xDMA)
+-- BAR 1 : FPGA DMA Bypass
+-- BAR 2 : FPGA Register
+-------------------------------------------------------------------------------
+
+wr 2 0 12345678  - 데이터를 쓰고 8byte
+
+wr 1 28 00010000  -- 사이즈 16비트 입력
+
+wr 1 20 01000000  - DDR0_TEST_EN
+rd 1 24   --- ddr rd
+wr 1 24 01000000 -- ddr read
+
+-------------------------------------------------------------------------------
+-- FPGA Register 설명(BAR 2)
+--------------------------------------------------------------------------------
+
+1. Board ID 정보
+------------------------------------------------------------------------
+-- Address : 0x0000
+-- Description : FPGA Device ID Register (Defualt Value : D36437XX)
+------------------------------------------------------------------------
+
+2. FPGA 버전정보
+------------------------------------------------------------------------
+-- Address : 0x0004
+-- Description : FPGA Version Information Register
+-- [31:16] - Major Version
+-- [15:0]  - Minor Version
+------------------------------------------------------------------------
+   BIT시 DDR Write Data(32비트)  
+
+3. FPGA 리셋 레지스터
+------------------------------------------------------------------------
+-- Address : 0x0008
+-- Description : FPGA Software Reset Control Register
+-- [0]     - Application Reset(0 : Normal, 1 : Reset(Auto Clear))
+------------------------------------------------------------------------
+ 1번째 비트에 1을 입력하면 FPGA가 초기화 됨(PCIe 인터페이스제외)
+     
+4.인터럽트 STATUS 
+------------------------------------------------------------------------
+-- Address : 0x000C
+-- Description : Interrupt Status & Clear Register
+-- [0]     - PDW Over Interrupt(1 : Event(Write Clear), 0 : Normal)
+-- [1]     - Time Out Interrupt(1 : Event(write Clear), 0 : Normal) 
+-- [3:2]   - Not Used
+-- [4]     - Test Interrupt(1 : Event(write Clear), 0 : Normal)
+------------------------------------------------------------------------
+1번째 비트 : 1이면 PDW 512개 (비트에 '1'을 쓰면 클리어됨)
+2 번째 비트 : 1이면 TimeOut(비트에 '1'을 쓰면 클리어됨)
+3 번째 비트 : 사용안함(비트에 '1'을 쓰면 클리어됨)
+4 번째 비트 : 사용안함(비트에 '1'을 쓰면 클리어됨)
+5번쩨 비트 :  테스트 인터럽트(비트에 '1'을 쓰면 클리어됨)
+
+5. 인터럽트 Mask Register 
+------------------------------------------------------------------------
+-- Address : 0x0010
+-- Description : Interrupt Mask Register(0x00000000)
+-- [0]     - PDW Over Interrupt(1 : Mask, 0 : None)
+-- [1]     - Time Out Interrupt(1 : Mask, 0 : None) 
+-- [3:2]   - Not Used
+-- [4]     - Test Interrupt(1 : Mask, 0 : None)
+------------------------------------------------------------------------
+1,2,3,4 번 비트가  1이면 인터럽트 발생 안됨 
+        해당 비트가 0이면 인터럽트 발생 
+  (Mask Register와 상관없이 인터럽트 STATUS 상태는 보여짐.)
+
+5. 인터럽트 enable register 
+------------------------------------------------------------------------
+-- Address : 0x0014
+-- Description : Interrupt Enable Register(0x0000_001F)
+-- [0]     - PDW Over Interrupt(1 : Enable, 0 : Disable)
+-- [1]     - Time Out Interrupt(1 : Enable, 0 : Disable) 
+-- [3:2]   - Not Used
+-- [4]     - Test Interrupt(1 : Enable, 0 : Disable)
+------------------------------------------------------------------------
+   STATUS Register 각 비트에 해당하는 인터럽트를 enable 
+   1이면 enable, 
+   0이면 disable-> 인터럽트 STATUS에도 안보임 
+
+6. FPGA 내부 FIFO 상태 
+------------------------------------------------------------------------
+-- Address : 0x018
+-- Description : FPGA Internal FIFOs Status Register(0x0000_0000)
+-- [0]     - Interrupt FIFO Empty
+-- [1]     - Interrupt FIFO Almost Empty
+-- [2]     - Interrupt FIFO Almost Full
+-- [3]     - Align PDW Fifo Empty
+-- [4]     - Align PDW Fifo Almost Empty
+-- [5]     - Align PDW Fifo Almost Full
+-- [6]     - Align PDW Fifo Full
+-- [7]     - Aurora Rx Fifo Empty
+-- [8]     - Aurora Rx Fifo Almost Empty
+-- [9]     - Aurora Rx Fifo Almost Full
+-- [10]    - Aurora Rx Fifo Full
+-- [11]    - Aurora Tx Fifo Empty
+-- [12]    - Aurora Tx Fifo Almost Empty
+-- [13]    - Aurora Tx Fifo Almost Full
+-- [15]    - Aurora Tx Fifo Full
+-- [31:16] - Not Used
+------------------------------------------------------------------------
+  
+------------------------------------------------------------------------
+-- Address : 0x01C
+-- Description : AXI Bus Error Counter Value Register(0x0000_0000)
+------------------------------------------------------------------------
+
+
+7.FPGA Mode Control  (각모드별로 겹치면 안됨. 모드 선택하여 제어) 
+------------------------------------------------------------------------
+-- Address : 0x0020
+-- Description : FPGA Mode Control Register(0x0000_0000)
+-- [0]     - DDR Test Enable
+-- [1]     - PDW Test Enable
+-- [2]     - Not Used
+-- [3]     - Test Interrupt(1 : Interrupt , 0 : Normal)
+
+------------------------------------------------------------------------
+
+1번째 비트 가 1이면 : DDR Test Mode, 
+          꼭 PCIe를 통해서 DDR에 값을 Read/Write시에 DDR Test Mode를 '1'로 
+	설정해줘야 한다.
+         사이즈는 16MByte만 Access가능하다.  
+2번째 비트 가 1이면 : PDW Test Mode, 
+          시험용 PDW를 생성하기 위해 '1'로 설정해줘야 한다.
+	-- 이때 0x028번지(PDW Test Count)에서 설정된 수만큼의 buffer를 채움
+           만약 0이면 무한반복, 1이면 1버퍼만 채움
+           0x028번지 값 * 512PDW
+       --  0x2C번지를 통해서 테스트 PDW 발생주기를 변경하여 시험가능
+  
+4번째 비트 가 1이면 : Test 인터럽트 발생 시킴(자동 clear됨)
+
+8. DDR  Read 제어 레지스터 
+-----------------------------------------------------------------------
+-- Address : 0x0024
+-- Description : DMA Start Control Register(0x0000_0000)
+-- [0]    - DDR Read Start(DDR Read시 0임을 확인후 '1' 쓰기
+--	    (Length만큼 읽으면 Clear 해줘야함)
+--          '1'로 써줘야 현재의 Interrupt Ch,Buf,PDW갯수가 갱신됨
+------------------------------------------------------------------------
+
+9. PDW Test Count 레지스터
+------------------------------------------------------------------------
+-- Address : 0x0028
+-- Description : PDW Test Count Register(0x0000_0001)
+-- [15:0]  - PDW Test Count Value(buffer Number와 동일)
+--	     0x0020(1) = 1일때 만 적용됨
+--	     PDW = Value * 512
+------------------------------------------------------------------------
+
+10. PDW Test Period 레지스터
+------------------------------------------------------------------------
+-- Address : 0x002C
+-- Description : PDW Test Period Register(0x0000_FFFF)
+-- [15:0]  - PDW Test Period Value
+--	     0x0020(1) = 1일때 만 적용됨
+--	     PDW 발생 주기(nS) = Value * 10 
+------------------------------------------------------------------------
+
+11. PDW 수집 Timer Out 설정값 
+------------------------------------------------------------------------
+-- Address : 0x0030
+-- Description : Time Out Value Register(0x0000_00C8)
+-- [31:0]  - Time Out Value
+-- 기본클럭 1mSec
+------------------------------------------------------------------------
+
+12. PDW 개수 설정값 
+ ------------------------------------------------------------------------
+-- Address : 0x0034
+-- Description : PDW Number Value Register(0x0000_0200)
+-- [15:0]  - PDW Number Value
+-- 512개
+------------------------------------------------------------------------
+
+
+13. 인터럽트 발생 후 PDW 수집개수  
+------------------------------------------------------------------------
+-- Address : 0x0038
+-- Description : PDW Data Count Register(0x0000_0000)
+-- [9:0]  - PDW Data Count
+------------------------------------------------------------------------
+       : PDW 유효개수 
+
+14. 현재 인터럽트에 대한 PDW 채널및 버퍼 번호  
+------------------------------------------------------------------------
+-- Address : 0x003C
+-- Description : PDW Channel/Buffer Register
+-- [9:0]   - Current Buffer Number
+-- [24:16] - Current Channel Number
+------------------------------------------------------------------------
+
+15. BIT시 DDR Data(32비트)  
+------------------------------------------------------------------------
+-- Address : 0x0040(0x0000_0000)
+-- Description : DDR BIT Data
+-- [31:0]  - DDR BIT Data 
+------------------------------------------------------------------------
+BIT시 DDR Data 값이  Board ID 값(Address : 0x0000) 동일한지 확인..
+
+16. GT 제어 레지스터  
+------------------------------------------------------------------------
+-- Address : 0x0044
+-- Description : Aurora Control Register(0x0000_0000)
+-- [0]     - Aurora TX Start(1 : Start, 0 : Di:sable)
+-- [1]     - Aurora Reset(1 : Reset, 0 : Normal)
+-- [4:2]   - Aurora Loopback
+------------------------------------------------------------------------
+          3번째 ~5번째 (GT Loop Back Mode 선택)
+          2번째가 1이면: GT Reset 
+         1번째가 1이면: GT Tx Start (전송시작) 
+
+
+17. GT 상태 정보 (Read Only) 
+------------------------------------------------------------------------
+-- Address : 0x0048
+-- Description : Aurora Status Register(0x0000_0000)
+-- [0]     - Aurora Channel Up
+-- [1]     - Aurora Lane Up
+-- [2]     - Aurora Soft Error
+-- [3]     - Aurora Hard Error
+-- [23:16] - Aurora CRC Error Count
+------------------------------------------------------------------------
+
+        [23:16] 비트 GT 수신패킷 CRC 에러 Count 
+         4번째 비트가 1이면: GT H/W 에러 - 측정모드 
+        3번째 비트가 1이면: GT S/W 에러 - 측정모드- 오로라 패킷에러 
+         2번째 비트가 1이면: GT 레인 Up 상태 - 살아있음 
+         1번째 비트가 1이면: GT 채널 Up 상태 - 살아있음 
+	
+
+18. GT Control Register 
+------------------------------------------------------------------------
+-- Address : 0x0050 ~ 0x005C
+-- Description : Aurora Receive Data
+------------------------------------------------------------------------
+
+19. GTX to DDR Data Gathering Enable Register
+------------------------------------------------------------------------
+-- Address : 0x0060
+-- Description : Aurora Status Register(0x0000_0000)
+-- [0]     - PDW Gather Enable
+------------------------------------------------------------------------
+PDW Data 저장하기 위해서는 (0)bit를 '1'로 설정한다.
+
+
+19.  필터 없음
+
+
+   
+
+
+      
+
+
+
+
+
+
+
+
+
