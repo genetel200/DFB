@@ -72,7 +72,7 @@ begin
 ---------------------------------------------------------
 	process(pll_locked_s,clk_40m_s,clk1ms_clr_s)
 	begin
-		if (pll_locked_s = '1') or (clk1ms_clr_s = '1') then
+		if (pll_locked_s = '0') or (clk1ms_clr_s = '1') then
 			clk1ms_cnt_s	<= (others => '0');
 		elsif clk_40m_s'event and clk_40m_s = '1' then
 			clk1ms_cnt_s	<= clk1ms_cnt_s + '1';
@@ -81,7 +81,7 @@ begin
 
 	process(pll_locked_s,clk_40m_s)
 	begin
-		if (pll_locked_s = '1') then
+		if (pll_locked_s = '0') then
 			clk1ms_clr_s	<= '0';
 		elsif clk_40m_s'event and clk_40m_s = '1' then
 			if clk1ms_cnt_s >= x"4E20" then
@@ -94,7 +94,7 @@ begin
 
 	process(pll_locked_s,clk1ms_clr_s)
 	begin
-		if (pll_locked_s = '1') then
+		if (pll_locked_s = '0') then
 			clk1ms_clk_s	<= '0';
 		elsif clk1ms_clr_s'event and clk1ms_clr_s = '1' then
 			clk1ms_clk_s	<= not clk1ms_clk_s;
